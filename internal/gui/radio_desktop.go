@@ -46,6 +46,7 @@ func (s *FyneScreen) selectRadioStation(station radiobrowser.Station) {
 	s.ExternalMediaURL.SetChecked(true)
 	s.NextMediaCheck.SetChecked(false)
 	s.LoopSelectedCheck.SetChecked(false)
+	s.persistEmbeddedSubtitle = false
 	s.CustomSubsCheck.SetChecked(false)
 	clearsubsAction(s)
 	s.resetRadioSelection(station)

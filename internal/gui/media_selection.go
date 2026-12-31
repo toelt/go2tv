@@ -27,13 +27,14 @@ const (
 )
 
 type mediaSelectionCard struct {
-	screen      *FyneScreen
-	source      *hotkeySelect
-	subtitles   *hotkeySelect
-	media, subs *selectionRow
-	content     *fyne.Container
-	radio       *widget.Button
-	syncing     bool
+	screen          *FyneScreen
+	source          *hotkeySelect
+	subtitles       *hotkeySelect
+	media, subs     *selectionRow
+	content         *fyne.Container
+	radio           *widget.Button
+	persistEmbedded *wrappingCheck
+	syncing         bool
 }
 
 // Both file selections share the same padding and stretch across the card.
@@ -128,6 +129,9 @@ func newMediaSelectionCard(s *FyneScreen, preview, clearSubs *widget.Button) *me
 		if c.syncing {
 			return
 		}
+		if value != lang.L(subtitleEmbedded) {
+			s.persistEmbeddedSubtitle = false
+		}
 		s.CustomSubsCheck.SetChecked(value != lang.L(subtitleAutomatic))
 		s.subtitlesOff = value == lang.L(subtitleNone)
 		clearsubsAction(s)
@@ -138,9 +142,10 @@ func newMediaSelectionCard(s *FyneScreen, preview, clearSubs *widget.Button) *me
 	})
 	// Keep explicit modes from picking up a sidecar when the queue advances.
 	s.SelectInternalSubs.OnChanged = func(item string) {
-		if item == "" {
+		if item == "" || c.syncing || s.restoringEmbeddedSubtitle {
 			return
 		}
+		s.rememberPersistentEmbeddedTrack()
 		s.subsfile = ""
 		s.CustomSubsCheck.SetChecked(true)
 		c.refresh()
@@ -167,7 +172,20 @@ func newMediaSelectionCard(s *FyneScreen, preview, clearSubs *widget.Button) *me
 	if s.internalSubsToolTip != nil {
 		internalSubs = s.internalSubsToolTip
 	}
-	c.content = container.NewVBox(selectors, mediaArea, audioRow, newTorrentControls(s), internalSubs, c.subs)
+	persistEmbedded := newWrappingCheck(lang.L("Persist embedded track across playlist"), func(enabled bool) {
+		if c.syncing {
+			return
+		}
+		s.persistEmbeddedSubtitle = enabled
+		if enabled {
+			s.rememberPersistentEmbeddedTrack()
+			s.restorePersistentEmbeddedTrack()
+		}
+		c.refresh()
+	})
+	persistEmbedded.SetToolTip(lang.L("Reapply the selected embedded track when playlist files change."))
+	c.persistEmbedded = persistEmbedded
+	c.content = container.NewVBox(selectors, mediaArea, audioRow, newTorrentControls(s), internalSubs, persistEmbedded, c.subs)
 	c.bindSource(preview)
 	c.refresh()
 	return c
@@ -261,6 +279,7 @@ func (c *mediaSelectionCard) refresh() {
 		if c.subtitles.Selected != lang.L(subtitleAutomatic) {
 			c.subtitles.SetSelected(lang.L(subtitleAutomatic))
 		}
+		s.persistEmbeddedSubtitle = false
 		s.CustomSubsCheck.SetChecked(false)
 		s.subtitlesOff = false
 		s.SelectInternalSubs.ClearSelected()
@@ -279,9 +298,17 @@ func (c *mediaSelectionCard) refresh() {
 		c.subtitles.SetToolTip(lang.L("Not available for images"))
 	}
 	externalSubs := c.subtitles.Selected == lang.L(subtitleExternal)
+	embeddedSubs := c.subtitles.Selected == lang.L(subtitleEmbedded)
+	if !embeddedSubs {
+		s.persistEmbeddedSubtitle = false
+	}
 	c.subs.setPath(s.subsfile, lang.L("No subtitle selected"))
 	setSelectionVisible(c.subs, externalSubs)
-	setSelectionVisible(s.SelectInternalSubs, c.subtitles.Selected == lang.L(subtitleEmbedded))
+	setSelectionVisible(s.SelectInternalSubs, embeddedSubs)
+	if c.persistEmbedded != nil {
+		setSelectionVisible(c.persistEmbedded, embeddedSubs && !subtitlesUnavailable)
+		c.persistEmbedded.SetChecked(s.persistEmbeddedSubtitle)
+	}
 	if externalSubs && !c.subtitles.Disabled() {
 		s.SubsBrowse.Enable()
 	} else {
@@ -315,6 +342,7 @@ func (c *mediaSelectionCard) bindSource(preview *widget.Button) {
 	s.ExternalMediaURL.OnChanged = func(b bool) {
 		defer c.refresh()
 		if b {
+			s.persistEmbeddedSubtitle = false
 			s.NextMediaCheck.SetChecked(false)
 			s.NextMediaCheck.Disable()
 			s.MediaBrowse.Disable()

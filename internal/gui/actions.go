@@ -540,6 +540,10 @@ func showInternalSubsProbe(screen *FyneScreen, subs []string, err error) {
 		return
 	}
 	setInternalSubsDropdownWithSubs(screen, subs)
+	screen.restorePersistentEmbeddedTrack()
+	if screen.mediaSelection != nil {
+		screen.mediaSelection.refresh()
+	}
 }
 
 // updateInternalSubsDropdownAsync refreshes the embedded subtitles dropdown
@@ -2696,6 +2700,14 @@ func skipToMediaPathOnTargetAction(screen *FyneScreen, mediaPath string, target 
 				transcode = false
 			}
 
+			if err := extractChromecastSubtitles(screen, transcode); err != nil {
+				if workCtx.Err() == nil {
+					check(screen, err)
+					startAfreshPlayButton(screen)
+				}
+				return
+			}
+
 			storedResume := screen.prepareResumeSession(mediaType)
 			ffmpegSeek = computeChromecastResumeStart(0, storedResume)
 			screen.ffmpegSeek = 0
@@ -3284,6 +3296,7 @@ func queueNext(screen *FyneScreen, clear bool) (*soapcalls.TVPayload, error) {
 		return nil, err
 	}
 	automaticSubs := screen.CustomSubsCheck == nil || !screen.CustomSubsCheck.Checked
+	persistentSubs := !automaticSubs && screen.persistEmbeddedSubtitle && screen.persistedEmbeddedTrack.valid
 	spath := ""
 	if automaticSubs {
 		spath = getNextPossibleSubs(fpath)
@@ -3305,21 +3318,30 @@ func queueNext(screen *FyneScreen, clear bool) (*soapcalls.TVPayload, error) {
 		}
 	}()
 	_, progressive := mediasource.Lookup(fpath)
-	if automaticSubs && screen.Transcode && spath == "" && strings.HasPrefix(mediaType, "video/") && !progressive {
+	if ((automaticSubs && screen.Transcode) || persistentSubs) && spath == "" && strings.HasPrefix(mediaType, "video/") && !progressive {
 		subs, probeErr := utils.GetSubsContext(ctx, screen.ffmpegPath, fpath)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		if probeErr == nil {
-			tracks := make([]int, len(subs))
-			for track := range tracks {
-				tracks[track] = track
+			var tracks []int
+			if persistentSubs {
+				if track, _ := screen.persistentEmbeddedTrackIndex(subs); track >= 0 {
+					tracks = []int{track}
+				}
+			} else {
+				tracks = make([]int, len(subs))
+				for track := range tracks {
+					tracks[track] = track
+				}
 			}
-			spath, embeddedSubtitle, err = prepareEmbeddedSubtitles(ctx, screen.ffmpegPath, fpath, tracks, screen.Transcode, true)
-			if err != nil {
-				return nil, err
+			if len(tracks) > 0 || automaticSubs {
+				spath, embeddedSubtitle, err = prepareEmbeddedSubtitles(ctx, screen.ffmpegPath, fpath, tracks, screen.Transcode, automaticSubs)
+				if err != nil {
+					return nil, err
+				}
+				ownedSubtitle = spath
 			}
-			ownedSubtitle = spath
 		}
 	}
 

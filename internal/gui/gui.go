@@ -64,6 +64,14 @@ func (p *FyneScreen) refreshMPRISProgress() {
 	}
 }
 
+// embeddedTrackChoice identifies a subtitle track across files. Name matching
+// handles reordered tracks; index is the fallback for unnamed/numbered tracks.
+type embeddedTrackChoice struct {
+	name  string
+	index int
+	valid bool
+}
+
 // FyneScreen .
 type FyneScreen struct {
 	// refreshDiscoverySetting updates the hint as discovery results change.
@@ -251,6 +259,12 @@ type FyneScreen struct {
 	shutdownDone             chan struct{}
 	shutdownWaitOnce         sync.Once
 	shutdownWaitCh           chan struct{}
+
+	// Embedded-track persistence is a playlist preference, separate from the
+	// per-file subtitle path and extracted temporary file.
+	persistEmbeddedSubtitle   bool
+	persistedEmbeddedTrack    embeddedTrackChoice
+	restoringEmbeddedSubtitle bool
 
 	airplaySession
 }

@@ -317,6 +317,8 @@
     "Paused": "Paused",
     "Automatic": "Automatic",
     "Embedded Track": "Embedded Track",
+    "Persist embedded track across playlist": "Persist embedded track across playlist",
+    "Reapply the selected embedded track when playlist files change.": "Reapply the selected embedded track when playlist files change.",
     "External File": "External File",
     "None": "None",
     "Forget saved playback positions for all media?": "Forget saved playback positions for all media?",

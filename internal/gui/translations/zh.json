@@ -317,6 +317,8 @@
     "Paused": "已暂停",
     "Automatic": "自动",
     "Embedded Track": "内嵌轨道",
+    "Persist embedded track across playlist": "跨播放列表保留内嵌字幕轨道",
+    "Reapply the selected embedded track when playlist files change.": "播放列表切换文件时，重新应用所选的内嵌字幕轨道。",
     "External File": "外部文件",
     "None": "无",
     "Forget saved playback positions for all media?": "清除所有媒体的已保存播放位置？",

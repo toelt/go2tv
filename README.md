@@ -418,6 +418,12 @@ receiver captions, or the first supported text or bitmap track for burn-in.
 DLNA serves sidecars and explicitly selected embedded text tracks as SRT without
 transcoding. Unreadable automatic tracks never block playback.
 
+Desktop **Embedded Track** mode also offers **Persist embedded track across
+playlist**. Enable it after choosing a track to reapply that choice to subsequent
+playlist files. Tracks are matched by name, with track position as a fallback;
+a file without a matching track plays without captions. This preference lasts
+for the current app session, not across launches.
+
 **Automatic torrent subtitles** controls embedded torrent text subtitles.
 External SRT/VTT/ASS/SSA captions use the Chromecast receiver during direct and
 transcoded playback; transcoded seeks shift captions to the new stream start. Enable

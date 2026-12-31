@@ -50,6 +50,7 @@ func prepareDesktopSubtitles(screen *FyneScreen, mediaPath string, burn, automat
 			// A previous extraction must not override native DLNA captions.
 			screen.subsfile = ""
 		}
+		screen.restorePersistentEmbeddedTrack()
 		selected := screen.SelectInternalSubs.Selected
 		switch {
 		case selected != "":
@@ -98,7 +99,15 @@ func prepareDesktopSubtitles(screen *FyneScreen, mediaPath string, burn, automat
 func prepareAirPlaySubtitles(screen *FyneScreen, mediaPath string) (subsPath string, embedded int, err error) {
 	track := -1
 	if !torrentMediaSelected(screen) {
+		if screen.persistEmbeddedSubtitle {
+			ctx := screen.playbackStartupContext()
+			screen.waitSubtitleProbe(ctx)
+			if ctx.Err() != nil {
+				return "", 0, ctx.Err()
+			}
+		}
 		fyne.DoAndWait(func() {
+			screen.restorePersistentEmbeddedTrack()
 			if selected := screen.SelectInternalSubs.Selected; selected != "" {
 				track = slices.Index(screen.SelectInternalSubs.Options, selected)
 			}
